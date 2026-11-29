@@ -9,6 +9,7 @@ import {
   ticketsToCsv,
 } from "../shared/domain.js";
 import { Icon } from "./icons.jsx";
+import OperationalDashboard from "./OperationalDashboard.jsx";
 
 const emptyFilters = {
   query: "",
@@ -429,6 +430,8 @@ export default function App() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [lastSync, setLastSync] = useState(null);
+  const [syncError, setSyncError] = useState(false);
   const [filters, setFilters] = useState(emptyFilters);
   const [view, setView] = useState("overview");
   const [modal, setModal] = useState(null);
@@ -453,6 +456,8 @@ export default function App() {
     setLoading(true);
     try {
       setTickets(await repository.list());
+      setLastSync(Date.now());
+      setSyncError(false);
     } catch (error) {
       setLoadError(error.message);
     } finally {
@@ -471,21 +476,21 @@ export default function App() {
       inFlight = true;
       try {
         const latest = await repository.list();
-        if (active) setTickets(latest);
+        if (active) { setTickets(latest); setLastSync(Date.now()); setSyncError(false); }
       } catch {
-        // Keep the current view intact if a background refresh fails.
+        if (active) setSyncError(true);
       } finally { inFlight = false; }
     }
     const handle = e => { if (isDemo && e.key === STORAGE_KEY) refresh(); };
     refresh();
     window.addEventListener("storage", handle);
     window.addEventListener("focus", refresh);
-    const timer = isDemo ? null : setInterval(refresh, 5000);
+    const timer = setInterval(refresh, isDemo ? 30000 : 5000);
     return () => {
       active = false;
       window.removeEventListener("storage", handle);
       window.removeEventListener("focus", refresh);
-      if (timer !== null) clearInterval(timer);
+      clearInterval(timer);
     };
   }, [busy, loading, loadError]);
   useEffect(() => {
@@ -720,48 +725,7 @@ export default function App() {
             </div>
           ) : (
             <>
-              {view === "overview" && (
-                <section
-                  className="stats-grid"
-                  aria-label="Resumo dos chamados"
-                >
-                  {[
-                    ["aberto", "Em aberto", "Aguardando início", "01"],
-                    [
-                      "em_andamento",
-                      "Em atendimento",
-                      "Atendimentos iniciados",
-                      "02",
-                    ],
-                    ["resolvido", "Resolvidos", "Soluções registradas", "03"],
-                    ["alta", "Alta prioridade", "Chamados pendentes", "04"],
-                  ].map(([key, title, subtitle, icon]) => (
-                    <button
-                      key={key}
-                      className={`stat-card stat-${key}`}
-                      onClick={() =>
-                        key === "alta"
-                          ? (setView("tickets"),
-                            setFilters({
-                              ...emptyFilters,
-                              priority: "alta",
-                              pending: true,
-                            }))
-                          : chooseStatus(key)
-                      }
-                      aria-label={`Ver ${title.toLowerCase()}: ${summary[key]}`}
-                    >
-                      <div className="stat-top">
-                        <span>{title}</span>
-                        <span className="metric-index">/{icon}</span>
-                      </div>
-                      <strong>{String(summary[key]).padStart(2, "0")}</strong>
-                      <p>{subtitle}</p>
-                      <Icon name="arrowUp" size={16} className="stat-arrow" />
-                    </button>
-                  ))}
-                </section>
-              )}
+              {view === "overview" && <OperationalDashboard tickets={tickets} lastSync={lastSync} syncError={syncError} isDemo={isDemo} onStatus={chooseStatus} onPriority={()=>{setView("tickets");setFilters({...emptyFilters,priority:"alta",pending:true});}} onTicket={id=>openModal({type:"detail",id})} onRefresh={load}/>}
               <div
                 className={
                   view === "overview" ? "desk-layout" : "desk-layout queue-only"

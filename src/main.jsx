@@ -5,6 +5,7 @@ import App from "./App.jsx";
 import RequesterPortal from "./RequesterPortal.jsx";
 import "./styles.css";
 import "./enterprise.css";
+import "./operations.css";
 
 function Root(){
   const [role,setRole]=useState(()=>["#tecnico","#main"].includes(location.hash)?"technician":"requester");
