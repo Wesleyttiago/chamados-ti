@@ -661,7 +661,7 @@ export default function App() {
               <span />
               {isDemo ? "Demonstração" : "API local"}
             </span>
-            <a className="role-link" href="#solicitante"><Icon name="headset" size={16} /> Portal do solicitante <Icon name="arrowUp" size={14} /></a>
+            {import.meta.env.PROD && isDemo && <a className="role-link" href={import.meta.env.BASE_URL+"cloud/"}>Acesso Cloud ↗</a>}<a className="role-link" href="#solicitante"><Icon name="headset" size={16} /> Portal do solicitante <Icon name="arrowUp" size={14} /></a>
           </div>
         </header>
         <main id="main" tabIndex={-1}>
