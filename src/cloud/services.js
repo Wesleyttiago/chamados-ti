@@ -36,6 +36,8 @@ export function createCloudServices(client) {
       events:async(org,id)=>unwrap(await client.from("service_ticket_events").select("*").eq("organization_id",org).eq("ticket_id",id).order("created_at")),
       create:(org,{title,description,category})=>rpc("create_service_ticket",{p_org:org,p_title:title,p_description:description,p_category:category}),
       comment:(org,id,message,internal=false)=>rpc("comment_service_ticket",{p_org:org,p_id:id,p_message:message,p_internal:internal}),
+      dashboard:org=>rpc("service_dashboard",{p_org:org}),
+      priority:(org,id,priority)=>rpc("set_service_ticket_priority",{p_org:org,p_id:id,p_priority:priority}),
       assign:(org,id,user)=>rpc("assign_service_ticket",{p_org:org,p_id:id,p_assignee:user}),
       transition:(org,id,status,resolution="")=>rpc("transition_service_ticket",{p_org:org,p_id:id,p_status:status,p_resolution:resolution}),
     },
