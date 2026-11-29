@@ -1,0 +1,38 @@
+name: Validar Chamados TI Cloud
+on:
+  pull_request:
+    paths:
+      - 'cloud-app/**'
+      - 'src/cloud/**'
+      - 'supabase/**'
+      - '.github/workflows/validate-cloud.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Gerar lockfile para revisão se ainda não existir
+        working-directory: cloud-app
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts
+          fi
+      - name: Instalar dependências fixadas
+        working-directory: cloud-app
+        run: npm ci
+      - name: Build cloud (sem publicação)
+        working-directory: cloud-app
+        run: npm run build
+      - name: Testar adaptador
+        run: node --test test/cloudServices.test.js
+      - name: Disponibilizar lockfile gerado
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-package-lock
+          path: cloud-app/package-lock.json
