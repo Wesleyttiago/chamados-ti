@@ -61,6 +61,7 @@ begin
  perform public.comment_service_ticket(a,t,'Nota interna de teste',true);
  perform public.transition_service_ticket(a,t,'resolvido','Equipamento reparado com sucesso.');
  if not exists(select 1 from public.service_tickets where id=t and status='resolvido') then raise exception 'FAIL: workflow'; end if;
+ if (public.service_dashboard(a)->'totals'->>'total')::int<>2 then raise exception 'FAIL: dashboard totals'; end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',tech,'role','authenticated','aal','aal1')::text,true);
  if exists(select 1 from public.service_tickets where organization_id=a) then raise exception 'FAIL: technician bypasses MFA'; end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',requester,'role','authenticated','aal','aal1')::text,true);
@@ -69,6 +70,11 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',admin_b,'role','authenticated','aal','aal2')::text,true);
  b:=public.register_organization('Test B','Test B Ltda','Admin B');
  if exists(select 1 from public.service_tickets where organization_id=a) then raise exception 'FAIL: cross-tenant SELECT'; end if;
+ begin
+  perform public.service_dashboard(a);
+  raise exception 'FAIL: dashboard cross-tenant access';
+ exception when insufficient_privilege then null; end;
+ if (public.service_dashboard(b)->'totals'->>'total')::int<>0 then raise exception 'FAIL: empty dashboard'; end if;
  begin
   perform public.transition_service_ticket(a,t,'aberto');
   raise exception 'FAIL: cross-tenant RPC';
