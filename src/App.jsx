@@ -477,6 +477,7 @@ export default function App() {
       } finally { inFlight = false; }
     }
     const handle = e => { if (isDemo && e.key === STORAGE_KEY) refresh(); };
+    refresh();
     window.addEventListener("storage", handle);
     window.addEventListener("focus", refresh);
     const timer = isDemo ? null : setInterval(refresh, 5000);
@@ -561,7 +562,7 @@ export default function App() {
         Ir para o conteúdo
       </a>
       <aside className="sidebar">
-        <a className="brand" href="./" aria-label="Chamados TI, início">
+        <a className="brand" href="#tecnico" aria-label="Chamados TI, área técnica">
           <span className="brand-mark">
             ti<span>.</span>
           </span>
