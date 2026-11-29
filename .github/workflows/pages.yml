@@ -27,6 +27,28 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build -- --base=/chamados-ti/
+      - name: Instalar dependências Cloud
+        working-directory: cloud-app
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts
+          fi
+          npm ci
+      - name: Compilar Cloud para homologação
+        working-directory: cloud-app
+        env:
+          VITE_SUPABASE_URL: https://fwnnitdajwmnavwuznaw.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_nOP__5Y-OxWLtVuai7KSLw_tAJwWYTn
+          VITE_ENABLE_GOOGLE: "false"
+          VITE_ENABLE_MICROSOFT: "false"
+        run: npm run build -- --base=/chamados-ti/cloud/
+      - name: Montar publicação separada
+        run: |
+          mkdir -p dist/cloud
+          cp -R cloud-app/dist/. dist/cloud/
+          test -f dist/index.html
+          test -f dist/cloud/index.html
+          grep -q '/chamados-ti/cloud/assets/' dist/cloud/index.html
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
