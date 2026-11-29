@@ -44,3 +44,7 @@ Abra http://127.0.0.1:5173. O banco é criado em `data/chamados.sqlite`. A API e
 8. Repita no modo API, em telas estreitas e com conexão interrompida.
 
 [Site publicado](https://wesleyttiago.github.io/chamados-ti/) · [Roteiro de estudo](docs/estudo.md)
+
+## Dashboard e evolução empresarial
+
+A visão geral técnica inclui fila de atenção, volume pendente, antiguidade, aberturas e eventos de resolução dos últimos sete dias, pendências por categoria e estado de sincronização. [Requisitos e arquitetura empresarial](docs/arquitetura-empresarial.md).
