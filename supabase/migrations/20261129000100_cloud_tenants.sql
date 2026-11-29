@@ -223,7 +223,7 @@ revoke all on function public.register_organization(text,text,text,text,text),pu
 grant execute on function public.register_organization(text,text,text,text,text),public.issue_organization_invite(uuid,text,text),public.accept_organization_invite(text,text),public.create_service_ticket(uuid,text,text,text),public.comment_service_ticket(uuid,bigint,text,boolean),public.assign_service_ticket(uuid,bigint,uuid),public.transition_service_ticket(uuid,bigint,text,text) to authenticated;
 -- Admin can deactivate a membership immediately; never remove the last active admin.
 create function public.deactivate_organization_member(p_org uuid,p_user uuid)
-returns void language plpgsql security definer set search_path = '' as $
+returns void language plpgsql security definer set search_path = '' as $$
 declare v_member public.memberships%rowtype;
 begin
  if app_private.member_role(p_org) is distinct from 'admin' then raise exception 'Access denied' using errcode='42501'; end if;
@@ -234,7 +234,7 @@ begin
  if v_member.role='admin' and not exists(select 1 from public.memberships where organization_id=p_org and active and role='admin' and user_id<>p_user) then raise exception 'Cannot deactivate last administrator' using errcode='22023'; end if;
  update public.memberships set active=false where organization_id=p_org and user_id=p_user;
  insert into public.service_audit(organization_id,actor_id,action,target) values(p_org,auth.uid(),'membership.deactivated',p_user::text);
-end $;
+end $$;
 revoke all on function public.deactivate_organization_member(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.deactivate_organization_member(uuid,uuid) to authenticated;
 commit;
