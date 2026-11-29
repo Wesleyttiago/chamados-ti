@@ -1,0 +1,10 @@
+begin;
+create index organization_invites_creator_idx on public.organization_invites(created_by);
+create index organization_invites_org_idx on public.organization_invites(organization_id);
+create index service_audit_actor_idx on public.service_audit(actor_id);
+create index service_events_actor_idx on public.service_ticket_events(organization_id,actor_id);
+create index service_tickets_assigned_idx on public.service_tickets(organization_id,assigned_id);
+alter policy member_read on public.memberships using (app_private.member_role(organization_id) is not null and (user_id=(select auth.uid()) or app_private.member_role(organization_id) in ('admin','manager')));
+alter policy ticket_read on public.service_tickets using (app_private.member_role(organization_id) in ('admin','manager','technician') or (app_private.member_role(organization_id)='requester' and requester_id=(select auth.uid())));
+create policy invite_deny_direct on public.organization_invites as restrictive for all to authenticated using (false) with check (false);
+commit;
