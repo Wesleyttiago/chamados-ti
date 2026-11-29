@@ -28,7 +28,7 @@ const fullDate = (value) =>
     timeStyle: "short",
   }).format(new Date(value));
 
-function Badge({ type, value }) {
+export function Badge({ type, value }) {
   const labels = type === "status" ? STATUSES : PRIORITIES;
   return (
     <span className={`badge ${type}-${value}`}>
@@ -38,7 +38,7 @@ function Badge({ type, value }) {
   );
 }
 
-function Dialog({ title, children, onClose, className = "" }) {
+export function Dialog({ title, children, onClose, className = "" }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -75,7 +75,7 @@ function Dialog({ title, children, onClose, className = "" }) {
   );
 }
 
-function TicketForm({ ticket, busy, error, onSave, onClose }) {
+export function TicketForm({ ticket, busy, error, onSave, onClose, initialCategory = "hardware", requesterMode = false }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     onSave(Object.fromEntries(new FormData(e.currentTarget)));
@@ -83,7 +83,7 @@ function TicketForm({ ticket, busy, error, onSave, onClose }) {
   return (
     <form onSubmit={handleSubmit} className="ticket-form">
       <p className="form-intro">
-        Conte o que aconteceu. Todos os campos são obrigatórios.
+        {requesterMode ? "Informe o problema e seu impacto no trabalho. Não inclua senhas ou dados confidenciais." : "Conte o que aconteceu. Todos os campos são obrigatórios."}
       </p>
       <label htmlFor="title">Título do chamado</label>
       <input
@@ -128,7 +128,7 @@ function TicketForm({ ticket, busy, error, onSave, onClose }) {
           <select
             id="category"
             name="category"
-            defaultValue={ticket?.category || "hardware"}
+            defaultValue={ticket?.category || initialCategory}
           >
             {Object.entries(CATEGORIES).map(([k, v]) => (
               <option key={k} value={k}>
@@ -353,12 +353,12 @@ function TicketDetail({
           if (success) commentRef.current.value = "";
         }}
       >
-        <label htmlFor="message">Adicionar atualização da equipe</label>
+        <label htmlFor="message">Adicionar atualização pública</label>
         <textarea
           ref={commentRef}
           id="message"
           name="message"
-          placeholder="O que foi verificado ou qual é o próximo passo?"
+          placeholder="Informe o que foi verificado. Esta mensagem será exibida no portal do solicitante."
           rows={2}
           minLength={3}
           maxLength={1000}
@@ -461,12 +461,33 @@ export default function App() {
   };
   useEffect(() => {
     load();
-    const handle = (e) => {
-      if (isDemo && e.key === STORAGE_KEY) load();
-    };
-    window.addEventListener("storage", handle);
-    return () => window.removeEventListener("storage", handle);
   }, []);
+  useEffect(() => {
+    if (busy || loading || loadError) return;
+    let active = true;
+    let inFlight = false;
+    async function refresh() {
+      if (!active || inFlight) return;
+      inFlight = true;
+      try {
+        const latest = await repository.list();
+        if (active) setTickets(latest);
+      } catch {
+        // Keep the current view intact if a background refresh fails.
+      } finally { inFlight = false; }
+    }
+    const handle = e => { if (isDemo && e.key === STORAGE_KEY) refresh(); };
+    refresh();
+    window.addEventListener("storage", handle);
+    window.addEventListener("focus", refresh);
+    const timer = isDemo ? null : setInterval(refresh, 5000);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", handle);
+      window.removeEventListener("focus", refresh);
+      if (timer !== null) clearInterval(timer);
+    };
+  }, [busy, loading, loadError]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 6000);
@@ -541,7 +562,7 @@ export default function App() {
         Ir para o conteúdo
       </a>
       <aside className="sidebar">
-        <a className="brand" href="./" aria-label="Chamados TI, início">
+        <a className="brand" href="#tecnico" aria-label="Chamados TI, área técnica">
           <span className="brand-mark">
             ti<span>.</span>
           </span>
@@ -551,8 +572,8 @@ export default function App() {
         </a>
         <div className="workspace">
           <span className="workspace-code">01 / CENTRAL</span>
-          <strong>Estação de trabalho</strong>
-          <span className="workspace-name">Gestão de atendimento</span>
+          <strong>Service desk</strong>
+          <span className="workspace-name">Área técnica</span>
         </div>
         <nav aria-label="Menu principal">
           <p className="nav-label">PRINCIPAL</p>
@@ -584,7 +605,7 @@ export default function App() {
             <Icon name="chart" />
             Relatório
           </button>
-          <p className="nav-label queue-label">SUA FILA</p>
+          <p className="nav-label queue-label">FILA DA EQUIPE</p>
           {Object.entries(STATUSES).map(([key, label]) => (
             <button
               key={key}
@@ -599,7 +620,7 @@ export default function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-project">
-            <span className="nav-label">PROJETO DE ESTUDO</span>
+            <span className="nav-label">DEMONSTRAÇÃO</span>
             <a
               href="https://github.com/Wesleyttiago/chamados-ti"
               target="_blank"
@@ -635,7 +656,7 @@ export default function App() {
               <span />
               {isDemo ? "Demonstração" : "API local"}
             </span>
-            <span className="topbar-code">TI / 01</span>
+            <a className="role-link" href="#solicitante"><Icon name="headset" size={16} /> Portal do solicitante <Icon name="arrowUp" size={14} /></a>
           </div>
         </header>
         <main id="main" tabIndex={-1}>
@@ -643,14 +664,14 @@ export default function App() {
             <div>
               <p className="eyebrow">
                 <span className="section-tick" />
-                PAINEL DE ATENDIMENTO
+                OPERAÇÕES DE TI
               </p>
               <h1>
                 {view === "overview"
-                  ? "Central de chamados."
-                  : "Fila de atendimento."}
+                  ? "Visão geral"
+                  : "Fila de atendimento"}
               </h1>
-              <p>Solicitações, andamento e soluções em um só lugar.</p>
+              <p>Monitore solicitações, prioridades e atendimentos da equipe.</p>
             </div>
             <div className="heading-total">
               <strong>{String(summary.total).padStart(2, "0")}</strong>
@@ -679,7 +700,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  Conectado à API local. Os chamados são salvos no banco{" "}
+                  Ambiente local sem autenticação. Os chamados são salvos no banco{" "}
                   <strong>SQLite</strong>.
                 </>
               )}
@@ -760,7 +781,7 @@ export default function App() {
                             : filters.status
                               ? STATUSES[filters.status]
                               : "Todos os chamados"}
-                        <span className="count-badge">{tickets.length}</span>
+                        <span className="count-badge">{visible.length}</span>
                       </h2>
                       <p>Selecione um chamado para consultar o histórico.</p>
                     </div>
