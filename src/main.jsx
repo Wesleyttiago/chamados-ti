@@ -11,7 +11,7 @@ function Root(){
   useEffect(()=>{
     function sync(){
       const hash=location.hash;
-      if(hash==="#tecnico"||hash==="#solicitante"){
+      if(hash==="#tecnico"||hash==="#solicitante"||hash===""){
         setRole(hash==="#tecnico"?"technician":"requester");
         window.scrollTo(0,0);
       }
