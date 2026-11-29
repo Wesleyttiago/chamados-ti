@@ -139,14 +139,14 @@ end $$;
 
 create function public.issue_organization_invite(p_org uuid,p_email text,p_role text)
 returns text language plpgsql security definer set search_path = '' as $$
-declare v_token text; v_email text:=lower(trim(p_email));
+declare v_token text; v_invite_id uuid; v_email text:=lower(trim(p_email));
 begin
  if app_private.member_role(p_org) is distinct from 'admin' then raise exception 'Access denied' using errcode='42501'; end if;
  if p_role is null or p_role not in ('admin','manager','technician','requester') or v_email is null or v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'Invalid invite' using errcode='22023'; end if;
  v_token:=replace(gen_random_uuid()::text,'-','')||replace(gen_random_uuid()::text,'-','');
  insert into public.organization_invites(organization_id,email,role,token_hash,created_by)
- values(p_org,v_email,p_role,encode(sha256(convert_to(v_token,'UTF8')),'hex'),auth.uid());
- insert into public.service_audit(organization_id,actor_id,action,target) values(p_org,auth.uid(),'invite.issued',v_email);
+ values(p_org,v_email,p_role,encode(sha256(convert_to(v_token,'UTF8')),'hex'),auth.uid()) returning id into v_invite_id;
+ insert into public.service_audit(organization_id,actor_id,action,target) values(p_org,auth.uid(),'invite.issued',v_invite_id::text);
  return v_token;
 end $$;
 
@@ -221,4 +221,20 @@ end $$;
 
 revoke all on function public.register_organization(text,text,text,text,text),public.issue_organization_invite(uuid,text,text),public.accept_organization_invite(text,text),public.create_service_ticket(uuid,text,text,text),public.comment_service_ticket(uuid,bigint,text,boolean),public.assign_service_ticket(uuid,bigint,uuid),public.transition_service_ticket(uuid,bigint,text,text) from public,anon,authenticated;
 grant execute on function public.register_organization(text,text,text,text,text),public.issue_organization_invite(uuid,text,text),public.accept_organization_invite(text,text),public.create_service_ticket(uuid,text,text,text),public.comment_service_ticket(uuid,bigint,text,boolean),public.assign_service_ticket(uuid,bigint,uuid),public.transition_service_ticket(uuid,bigint,text,text) to authenticated;
+-- Admin can deactivate a membership immediately; never remove the last active admin.
+create function public.deactivate_organization_member(p_org uuid,p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $
+declare v_member public.memberships%rowtype;
+begin
+ if app_private.member_role(p_org) is distinct from 'admin' then raise exception 'Access denied' using errcode='42501'; end if;
+ perform 1 from public.organizations where id=p_org for update;
+ if app_private.member_role(p_org) is distinct from 'admin' then raise exception 'Access denied' using errcode='42501'; end if;
+ select * into v_member from public.memberships where organization_id=p_org and user_id=p_user and active for update;
+ if not found then raise exception 'Member not found' using errcode='22023'; end if;
+ if v_member.role='admin' and not exists(select 1 from public.memberships where organization_id=p_org and active and role='admin' and user_id<>p_user) then raise exception 'Cannot deactivate last administrator' using errcode='22023'; end if;
+ update public.memberships set active=false where organization_id=p_org and user_id=p_user;
+ insert into public.service_audit(organization_id,actor_id,action,target) values(p_org,auth.uid(),'membership.deactivated',p_user::text);
+end $;
+revoke all on function public.deactivate_organization_member(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.deactivate_organization_member(uuid,uuid) to authenticated;
 commit;
