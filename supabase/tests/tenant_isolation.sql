@@ -58,6 +58,8 @@ begin
  perform public.accept_organization_invite(tech_invite,'Técnico');
  perform public.assign_service_ticket(a,t,tech);
  perform public.transition_service_ticket(a,t,'em_andamento');
+ perform public.set_service_ticket_priority(a,t,'alta');
+ if (public.service_dashboard(a)->'totals'->>'alta')::int<>1 then raise exception 'FAIL: priority dashboard'; end if;
  perform public.comment_service_ticket(a,t,'Nota interna de teste',true);
  perform public.transition_service_ticket(a,t,'resolvido','Equipamento reparado com sucesso.');
  if not exists(select 1 from public.service_tickets where id=t and status='resolvido') then raise exception 'FAIL: workflow'; end if;
