@@ -7,5 +7,3 @@
   NODE_VERSION = "24"
   VITE_SUPABASE_URL = "https://fwnnitdajwmnavwuznaw.supabase.co"
   VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_nOP__5Y-OxWLtVuai7KSLw_tAJwWYTn"
-  VITE_ENABLE_GOOGLE = "false"
-  VITE_ENABLE_MICROSOFT = "false"

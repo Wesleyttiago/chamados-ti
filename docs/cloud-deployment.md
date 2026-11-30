@@ -61,7 +61,7 @@ Copie **somente a chave publicável** do projeto em Settings > API Keys para VIT
 
 No Dashboard do Supabase, configure Site URL e Redirect URLs para http://127.0.0.1:5174/ durante a homologação local (exatamente a origem usada), confirme e-mail obrigatório, política de senha e TOTP. Para teste de confirmação e recuperação PKCE, abra os links no mesmo navegador/contexto em que o fluxo foi iniciado. Configure SMTP e limites de autenticação antes de liberar cadastros públicos.
 
-Google/Microsoft: criar aplicações OAuth nas respectivas plataformas, adicionar callback mostrado no Supabase, configurar Client ID e segredo diretamente em Authentication > Providers. Só então habilitar os respectivos flags de ambiente. Não enviar segredos ao GitHub.
+Google/Microsoft: criar aplicações OAuth nas respectivas plataformas, adicionar callback mostrado no Supabase, configurar Client ID e segredo diretamente em Authentication > Providers. O login e o cadastro consultam os provedores ativos no Supabase. Após salvar as credenciais, recarregue a página para testar cada provedor. Para Microsoft, configure também a declaração opcional `xms_edov` no token de ID. Não enviar segredos ao GitHub.
 
 ### Aceite funcional
 

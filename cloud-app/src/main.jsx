@@ -1,13 +1,27 @@
 import React,{useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
-import {api,client,configured,googleEnabled,microsoftEnabled,redirectTo,unwrap} from "./client.js";
+import {api,client,configured,loadIdentityProviders,redirectTo,unwrap} from "./client.js";
 import {Workspace} from "./workspace.jsx";
 import "./styles.css";
 
 export const roles={admin:"Administrador",manager:"Gestor de TI",technician:"Técnico",requester:"Solicitante"};
 export function ErrorMessage({message}){return message?<p className="error" role="alert">{message}</p>:null;}
-export function Frame({title,subtitle,children}){return <main className="auth-layout"><aside className="auth-brand"><div className="brand"><span>TI</span> Chamados TI</div><div><p className="eyebrow">SERVICE DESK / CLOUD</p><h1>Tecnologia a serviço das pessoas.</h1><p>Uma central de suporte. Equipes conectadas. Atendimento com confiança.</p></div><small>AMBIENTE DE HOMOLOGAÇÃO · Use somente dados fictícios.</small></aside><section className="auth-content"><div className="auth-card"><p className="eyebrow">CENTRAL DE SERVIÇOS</p><h2>{title}</h2><p className="muted">{subtitle}</p>{children}</div></section></main>}
+export function Frame({title,subtitle,children}){return <main className="auth-layout"><aside className="auth-brand"><div className="brand"><span>TI</span> Chamados TI</div><div><p className="eyebrow">SERVICE DESK / CLOUD</p><h1>Tecnologia a serviço das pessoas.</h1><p>Uma central de suporte. Equipes conectadas. Atendimento com confiança.</p></div></aside><section className="auth-content"><div className="auth-card"><p className="eyebrow">CENTRAL DE SERVIÇOS</p><h2>{title}</h2><p className="muted">{subtitle}</p>{children}</div></section></main>}
+const socialProviders = [
+  { id: "google", name: "Google" },
+  { id: "azure", name: "Microsoft" },
+];
+
 function Login(){
+ const [available,setAvailable]=useState({});
+ useEffect(()=>{
+  const controller=new AbortController();
+  loadIdentityProviders(controller.signal).then(providers=>{
+   if (!controller.signal.aborted) setAvailable(providers);
+  }).catch(()=>{}); // O login por e-mail continua disponível se a consulta falhar.
+  return ()=>controller.abort();
+ },[]);
+ const enabledProviders=socialProviders.filter(provider=>available[provider.id]);
  const [mode,setMode]=useState("login"),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  async function submit(e){e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setNotice("");setError("");try{
   if(mode==="register"){await api.auth.register(f.get("email"),f.get("password"),redirectTo);setNotice("Se o cadastro for aceito, verifique sua caixa de e-mail para confirmar a conta.");}
@@ -16,7 +30,11 @@ function Login(){
  }catch{setError("Não foi possível concluir. Confira os dados e tente novamente.");}finally{setBusy(false);}}
  async function social(provider){setBusy(true);setError("");try{await api.auth.corporateLogin(provider,redirectTo);}catch{setError("Não foi possível iniciar o acesso corporativo.");}finally{setBusy(false);}}
  function change(next){setMode(next);setNotice("");setError("");}
- return <Frame title={mode==="register"?"Crie sua conta":mode==="reset"?"Recupere seu acesso":"Bem-vindo de volta"} subtitle="Acesse a central de serviços da sua organização."><form onSubmit={submit} className="stack"><label>E-mail<input name="email" type="email" required autoComplete="email" placeholder="voce@empresa.com.br"/></label>{mode!=="reset"&&<label>Senha<input name="password" type="password" required minLength={mode==="register"?12:1} autoComplete={mode==="register"?"new-password":"current-password"}/></label>}{mode==="register"&&<small>Use pelo menos 12 caracteres. O acesso empresarial exige confirmação do e-mail.</small>}<ErrorMessage message={error}/>{notice&&<p className="notice" role="status">{notice}</p>}<button disabled={busy} className="primary">{busy?"Aguarde…":mode==="login"?"Entrar":mode==="register"?"Criar conta":"Enviar instruções"}</button></form>{mode==="login"?<><button className="text" onClick={()=>change("reset")}>Esqueci minha senha</button><div className="social"><button disabled={!googleEnabled||busy} onClick={()=>social("google")}>Google {!googleEnabled&&"· em configuração"}</button><button disabled={!microsoftEnabled||busy} onClick={()=>social("azure")}>Microsoft {!microsoftEnabled&&"· em configuração"}</button></div><button className="text" onClick={()=>change("register")}>Criar conta ou cadastrar empresa</button></>:<button className="text" onClick={()=>change("login")}>Voltar ao login</button>}</Frame>;
+ return <Frame title={mode==="register"?"Crie sua conta":mode==="reset"?"Recupere seu acesso":"Bem-vindo de volta"} subtitle="Acesse a central de serviços da sua organização."><form onSubmit={submit} className="stack"><label>E-mail<input name="email" type="email" required autoComplete="email" placeholder="voce@empresa.com.br"/></label>{mode!=="reset"&&<label>Senha<input name="password" type="password" required minLength={mode==="register"?12:1} autoComplete={mode==="register"?"new-password":"current-password"}/></label>}{mode==="register"&&<small>Use pelo menos 12 caracteres. O acesso empresarial exige confirmação do e-mail.</small>}<ErrorMessage message={error}/>{notice&&<p className="notice" role="status">{notice}</p>}<button disabled={busy} className="primary">{busy?"Aguarde…":mode==="login"?"Entrar":mode==="register"?"Criar conta":"Enviar instruções"}</button></form>{mode==="login"&&<button className="text" onClick={()=>change("reset")}>Esqueci minha senha</button>}
+ {mode!=="reset"&&enabledProviders.length>0&&<div className="social">{enabledProviders.map(provider=>
+  <button key={provider.id} type="button" disabled={busy} onClick={()=>social(provider.id)}>Continuar com {provider.name}</button>
+ )}</div>}
+ {mode==="login"?<button className="text" onClick={()=>change("register")}>Criar conta ou cadastrar empresa</button>:<button className="text" onClick={()=>change("login")}>Voltar ao login</button>}</Frame>;
 }
 function Recovery({onDone}){const [busy,setBusy]=useState(false),[error,setError]=useState("");return <Frame title="Defina uma nova senha" subtitle="Escolha uma senha exclusiva e forte."><form className="stack" onSubmit={async e=>{e.preventDefault();const f=new FormData(e.currentTarget);setError("");if(f.get("password")!==f.get("confirm")){setError("As senhas não coincidem.");return;}setBusy(true);try{await api.auth.changePassword(f.get("password"));await api.auth.logout();onDone();}catch{setError("Não foi possível atualizar a senha. Solicite um novo link.");}finally{setBusy(false);}}}><label>Nova senha<input name="password" type="password" minLength="12" required autoComplete="new-password"/></label><label>Confirme a senha<input name="confirm" type="password" minLength="12" required autoComplete="new-password"/></label><ErrorMessage message={error}/><button className="primary" disabled={busy}>Atualizar senha</button></form></Frame>}
 function MFA({onVerified}){const [factor,setFactor]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState("");useEffect(()=>{let alive=true;(async()=>{try{const d=await api.auth.factors();if(alive)setFactor((d.totp||[]).find(f=>f.status==="verified")||null);}catch{if(alive)setError("Não foi possível consultar os fatores.");}finally{if(alive)setLoading(false);}})();return()=>{alive=false;};},[]);
